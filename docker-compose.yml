@@ -1,0 +1,54 @@
+services:
+
+  postgres:
+    image: postgres:15-alpine
+    container_name: routeiq_postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: routeiq_db
+      POSTGRES_USER: routeiq_user
+      POSTGRES_PASSWORD: routeiq_pass
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./postgres/init.sql:/docker-entrypoint-initdb.d/init.sql
+    ports:
+      - "5434:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U routeiq_user -d routeiq_db"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  backend:
+    build: ./backend
+    image: routeiq-backend
+    container_name: routeiq_backend
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: routeiq_db
+      POSTGRES_USER: routeiq_user
+      POSTGRES_PASSWORD: routeiq_pass
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+      GROQ_API_KEY: your-groq-api-key-here
+    ports:
+      - "8002:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    volumes:
+      - ./backend:/app
+  frontend:
+    image: nginx:alpine
+    container_name: routeiq_frontend
+    restart: unless-stopped
+    ports:
+      - "3002:80"
+    volumes:
+      - ./frontend:/usr/share/nginx/html:ro
+      - ./frontend/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      - backend
+
+volumes:
+  postgres_data:

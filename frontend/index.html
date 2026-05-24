@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>RouteIQ</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css"/>
+  <link rel="stylesheet" href="css/style.css"/>
+</head>
+<body>
+
+  <nav class="navbar">
+    <div class="nav-brand">🗺️ RouteIQ</div>
+    <div class="nav-links">
+      <button class="nav-btn active" data-view="planner">📦 Delivery</button>
+      <button class="nav-btn" data-view="fleet">🚛 Fleet (CVRP)</button>
+      <button class="nav-btn" data-view="tourist">🏛️ Tourist</button>
+      <button class="nav-btn" data-view="history">📊 History</button>
+    </div>
+  </nav>
+
+  <!-- ── DELIVERY VIEW ── -->
+  <div id="view-planner" class="view active">
+    <div class="planner-layout">
+      <div class="side-panel">
+        <div class="card">
+          <h2>Standard Delivery Route</h2>
+          <div class="field-group">
+            <label>Route Name</label>
+            <input type="text" id="route-name" placeholder="e.g. Morning Delivery"/>
+          </div>
+          <div class="field-group">
+            <label>Warehouse <span class="hint-inline">(click map first)</span></label>
+            <div id="warehouse-display" class="location-display">Not set</div>
+          </div>
+          <div class="field-group">
+            <label>Stops <span id="stop-count" class="badge">0</span></label>
+            <div id="stops-list" class="stops-list"></div>
+          </div>
+          <div class="btn-row">
+            <button id="optimize-btn" class="btn-primary" disabled>⚡ Optimize</button>
+            <button id="clear-btn" class="btn-secondary">Clear</button>
+          </div>
+          <div class="map-hint">🖱️ Click map → set warehouse → add stops</div>
+          <div id="planner-error" class="error-msg hidden"></div>
+        </div>
+        <div id="results-panel" class="hidden">
+          <div class="card">
+            <h2>Algorithm Results</h2>
+            <div id="algo-tabs" class="algo-tabs"></div>
+            <div id="algo-detail"></div>
+          </div>
+        </div>
+      </div>
+      <div class="map-container">
+        <div id="map"></div>
+        <div class="map-badge" id="map-mode">Mode: Set Warehouse</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── FLEET / CVRP VIEW ── -->
+  <div id="view-fleet" class="view">
+    <div class="planner-layout">
+      <div class="side-panel">
+        <div class="card">
+          <h2>Fleet Routing (CVRP)</h2>
+          <div class="field-group">
+            <label>Warehouse <span class="hint-inline">(click map first)</span></label>
+            <div id="fleet-warehouse-display" class="location-display">Not set</div>
+          </div>
+          <div class="two-input">
+            <div class="field-group">
+              <label>Trucks</label>
+              <input type="number" id="num-trucks" value="3" min="1" max="10"/>
+            </div>
+            <div class="field-group">
+              <label>Capacity (kg)</label>
+              <input type="number" id="truck-capacity" value="50" min="1"/>
+            </div>
+          </div>
+          <div class="field-group">
+            <label>Stops <span id="fleet-stop-count" class="badge">0</span> — click map to add</label>
+            <div id="fleet-stops-list" class="stops-list"></div>
+          </div>
+          <div class="btn-row">
+            <button id="fleet-optimize-btn" class="btn-primary" disabled>🚛 Dispatch Fleet</button>
+            <button id="fleet-clear-btn" class="btn-secondary">Clear</button>
+          </div>
+          <div class="map-hint">Each stop gets weight 1kg by default — edit inline</div>
+          <div id="fleet-error" class="error-msg hidden"></div>
+        </div>
+        <div id="fleet-results" class="hidden">
+          <div class="card">
+            <h2>Fleet Results</h2>
+            <div id="fleet-truck-tabs" class="algo-tabs"></div>
+            <div id="fleet-detail"></div>
+            <div id="fleet-summary" style="margin-top:12px;padding-top:12px;border-top:1px solid var(--border)"></div>
+          </div>
+        </div>
+      </div>
+      <div class="map-container">
+        <div id="fleet-map"></div>
+        <div class="map-badge" id="fleet-map-mode">Mode: Set Warehouse</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── TOURIST VIEW ── -->
+  <div id="view-tourist" class="view">
+    <div class="planner-layout">
+      <div class="side-panel">
+        <div class="card">
+          <h2>Tourist Planner</h2>
+          <p style="font-size:12px;color:var(--muted);margin-bottom:1rem">
+            Click anywhere on the map to discover nearby attractions. Then select the ones you want to visit.
+          </p>
+          <div class="field-group">
+            <label>Your Location <span class="hint-inline">(click map)</span></label>
+            <div id="tourist-location-display" class="location-display">Not set</div>
+          </div>
+          <div class="field-group">
+            <label>Search Radius</label>
+            <select id="tourist-radius" style="width:100%;background:var(--bg);border:1px solid var(--border);color:var(--text);padding:7px 10px;border-radius:6px">
+              <option value="2000">2 km</option>
+              <option value="5000" selected>5 km</option>
+              <option value="10000">10 km</option>
+            </select>
+          </div>
+          <div class="btn-row">
+            <button id="fetch-landmarks-btn" class="btn-primary" disabled>🔍 Find Attractions</button>
+          </div>
+          <div id="tourist-loading" class="hidden" style="color:var(--muted);font-size:13px;margin-top:8px">
+            <span class="spinner"></span>Fetching from OpenStreetMap...
+          </div>
+        </div>
+
+        <div id="landmarks-panel" class="hidden">
+          <div class="card">
+            <h2>Nearby Attractions <span id="lm-count" class="badge">0</span></h2>
+            <div id="landmarks-list" class="landmarks-list"></div>
+            <div class="btn-row" style="margin-top:1rem">
+              <button id="plan-tourist-btn" class="btn-primary" disabled>🗺️ Plan My Route</button>
+              <button id="select-all-btn" class="btn-secondary">All</button>
+            </div>
+          </div>
+        </div>
+
+        <div id="tourist-results" class="hidden">
+          <div class="card">
+            <h2>Your Optimized Day</h2>
+            <div id="tourist-route-detail"></div>
+          </div>
+        </div>
+      </div>
+      <div class="map-container">
+        <div id="tourist-map"></div>
+        <div class="map-badge" id="tourist-map-mode">Click to set your location</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── HISTORY VIEW ── -->
+  <div id="view-history" class="view" style="padding:1.5rem;overflow-y:auto;height:calc(100vh - 52px)">
+    <div class="page-header"><h1>Route History</h1></div>
+    <div class="stats-row">
+      <div class="stat-card"><div class="stat-val" id="h-total">—</div><div class="stat-lbl">Routes Optimized</div></div>
+      <div class="stat-card"><div class="stat-val green" id="h-improvement">—</div><div class="stat-lbl">Avg 2-opt Improvement</div></div>
+      <div class="stat-card"><div class="stat-val" id="h-best">—</div><div class="stat-lbl">Best Route (km)</div></div>
+    </div>
+    <div class="card">
+      <table>
+        <thead><tr><th>Name</th><th>Stops</th><th>NN Distance</th><th>2-opt Distance</th><th>Improvement</th><th>Date</th></tr></thead>
+        <tbody id="history-body"><tr><td colspan="6" class="empty-msg">Loading...</td></tr></tbody>
+      </table>
+    </div>
+  </div>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/map.js"></script>
+  <script src="js/cvrp.js"></script>
+  <script src="js/tourist.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
