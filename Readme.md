@@ -170,7 +170,7 @@ Browser (localhost:3002)
 
 ### 1. Clone
 ```bash
-git clone https://github.com/yourusername/routeiq.git
+git clone https://github.com/nauman07/routeiq.git
 cd routeiq
 ```
 
